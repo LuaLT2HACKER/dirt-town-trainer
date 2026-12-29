@@ -20,6 +20,22 @@ static HANDLE mutex = 0;
 static std::string gameVer;
 static bool overlayOn = false;     // the menu is being drawn inside the game
 static HANDLE steamGame = 0;       // set when Steam started us: leave when the game does
+static ULONGLONG attachedAt = 0;   // when the menu went into the game
+// The game gets a few seconds with its window up before we load the menu into it.
+static bool gameSettled(DWORD pid) {
+    static DWORD who = 0; static ULONGLONG since = 0;
+    struct Find { DWORD pid; bool ok; } f{pid, false};
+    EnumWindows([](HWND h, LPARAM l) -> BOOL {
+        Find* f = (Find*)l; DWORD p = 0; RECT r;
+        GetWindowThreadProcessId(h, &p);
+        if (p != f->pid || !IsWindowVisible(h) || !GetClientRect(h, &r) || r.right < 320 || r.bottom < 240) return TRUE;
+        f->ok = true; return FALSE;
+    }, (LPARAM)&f);
+    // A minimised window has no size, so keep the first time we saw it.
+    if (who != pid) { who = pid; since = 0; }
+    if (f.ok && !since) since = GetTickCount64();
+    return since && GetTickCount64() - since >= 6000;
+}
 // ---------------------------------------------------------------- game link
 static void tick() {
     shm->beat = GetTickCount64();
@@ -33,7 +49,9 @@ static void tick() {
     }
     if (pid != injected) {
         if (loaded(pid, L"dtspeed") || loaded(pid, L"dtcore")) { status = "Restart Dirt Town to load the new version"; return; }
-        if (loaded(pid, L"dt3core") || inject(pid)) injected = pid;
+        bool already = loaded(pid, L"dt3core");
+        if (!already && !gameSettled(pid)) { status = "Dirt Town found, loading the menu in a few seconds"; return; }
+        if (already || inject(pid)) { injected = pid; attachedAt = GetTickCount64(); }
         else { status = "Couldn't attach. Try Run as administrator"; return; }
     }
     attached = true;
@@ -186,6 +204,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
         // When the menu appears inside the game, this window steps out of the way.
         bool on = attached && shm->st.overlayBeat && now - shm->st.overlayBeat < 3000;
         if (on && !overlayOn) ShowWindow(win, SW_MINIMIZE);
+        // If the menu cannot draw inside the game, this window becomes the menu.
+        bool fallback = attached && !on && !shm->st.overlayBeat && now - attachedAt > 15000;
+        static bool wasFallback = false;
+        if (fallback && !wasFallback) ShowWindow(win, SW_RESTORE);
+        wasFallback = fallback;
         overlayOn = on;
         setHotkeys(!on);
         if (steamGame && WaitForSingleObject(steamGame, 0) == WAIT_OBJECT_0) break;
@@ -194,7 +217,9 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
         if (overlayOn) {
             ImGui::GetBackgroundDrawList()->AddText(ImVec2(24, 80), IM_COL32(237,241,252,255),
                 "The menu is inside the game. Press Insert there.\n\nLeave this window open (minimised) while you play.");
-        } else UiFrame(shm, false, 0);
+        } else if (fallback) UiFrame(shm, false, 0);
+        else if (status == "Waiting for Dirt Town") UiLauncher("Dirt Town mod menu ready", "Open the game..", BUILD);
+        else UiLauncher(attached ? "Menu loaded" : "Please wait", status.c_str(), BUILD);
         ImGui::Render();
         const float bg[4] = {0.035f, 0.043f, 0.086f, 1};
         ctx->OMSetRenderTargets(1, &rtv, 0); ctx->ClearRenderTargetView(rtv, bg);

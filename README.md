@@ -1,5 +1,11 @@
 # Dirt Town Trainer
 
+## [Download DirtTownTrainer.exe](https://github.com/LuaLT2HACKER/dirt-town-trainer/releases/latest/download/DirtTownTrainer.exe)
+
+One file, nothing to install. Start it, then open Dirt Town. The menu appears inside the game a few seconds after it loads. Insert opens and closes it. Keep the trainer running while you play.
+
+Windows may warn about an unknown publisher because the file is not code-signed.
+
 Unofficial speed hack for Dirt Town (Windows). Not made or endorsed by Skyturns.
 
 - Tabs: Speed, Travel, Money, Work, Sky, System. The menu draws inside the game (Insert); a window shows the same menu if that fails.

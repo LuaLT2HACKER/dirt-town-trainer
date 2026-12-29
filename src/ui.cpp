@@ -548,3 +548,39 @@ void UiFrame(Shared* s, bool inGame, bool* open) {
     ImGui::End();
     ImGui::PopStyleVar();
 }
+
+void UiLauncher(const char* head_, const char* line, int build) {
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::Begin("##launcher", 0, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings);
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    ImVec2 o = ImGui::GetWindowPos(), size = ImGui::GetWindowSize(), c = o + ImVec2(size.x / 2, size.y * 0.38f);
+    sky(d, o, size);
+    float t = (float)ImGui::GetTime();
+    glow(d, c, 120 * S, C(255,170,100,60));
+    d->AddCircleFilled(c, 36 * S, STAR, 96);
+    for (int i = 0; i <= 96; i++) { float a = i * 6.28318f / 96; d->PathLineTo(c + ImVec2(cosf(a) * 66 - sinf(a) * 8, sinf(a) * 19 - cosf(a) * 22) * S); }
+    d->PathStroke(C(255,255,255,170), 2.f * S);
+    d->PathArcTo(c, 92 * S, t * 1.6f, t * 1.6f + 1.9f, 64); d->PathStroke(STAR, 3 * S);
+    auto centre = [&](ImFont* f, float y, ImU32 col, const char* str) { text(d, f, ImVec2(o.x + (size.x - measure(f, str).x) / 2, o.y + y * S), col, str); };
+    centre(title, 366, ICE, head_);
+    centre(body, 404, DIM, line);
+    centre(body, size.y / S - 72, DIM, "Keep this window open while you play. Made for single player.");
+    char ver[32]; snprintf(ver, sizeof ver, "Build %d", build);
+    centre(body, size.y / S - 46, DIM, ver);
+    auto button = [&](const char* id, float x, bool cross) {
+        ImGui::SetCursorScreenPos(o + ImVec2(size.x - x * S, 20 * S));
+        bool hit = ImGui::InvisibleButton(id, ImVec2(30, 30) * S);
+        ImVec2 m = o + ImVec2(size.x - (x - 15) * S, 35 * S);
+        d->AddCircleFilled(m, 15 * S, ImGui::IsItemHovered() ? (cross ? C(232,84,84,230) : C(255,255,255,40)) : PANEL, 40);
+        if (cross) { d->AddLine(m - ImVec2(4, 4) * S, m + ImVec2(4, 4) * S, ICE, 1.5f * S); d->AddLine(m + ImVec2(-4, 4) * S, m + ImVec2(4, -4) * S, ICE, 1.5f * S); }
+        else d->AddLine(m - ImVec2(5 * S, 0), m + ImVec2(5 * S, 0), ICE, 1.5f * S);
+        return hit;
+    };
+    if (button("##close", 48, true)) PostMessageW(GetActiveWindow(), WM_CLOSE, 0, 0);
+    if (button("##min", 84, false)) ShowWindow(GetActiveWindow(), SW_MINIMIZE);
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
