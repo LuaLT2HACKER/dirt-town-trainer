@@ -38,6 +38,8 @@
 #include "teleport.h"
 #include "log.h"
 #include "minimap.h"
+#include "camera.h"
+#include "control.h"
 #include "sig.h"
 #include <windows.h>
 #include <algorithm>
@@ -366,6 +368,59 @@ void PlaceBesideMachine(void* state, void* w, long long idx)
     Place(state, w, idx, x, z, g_target_name);
 }
 
+// ---- flying: the walker is re-placed every tick at a point the keys move
+bool g_fly = false, g_flying = false;
+double g_fx = 0, g_fy = 0, g_fz = 0;
+ULONGLONG g_fly_ms = 0;
+
+bool KeyDown(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+bool GameFocused()
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    return pid == GetCurrentProcessId();
+}
+// Where "forward" and "right" are on the ground: the direction that lands mid-screen, found by
+// asking the game's own projection. Falls back to the map's axes without a camera.
+void FlyAxes(double& fx, double& fz, double& rx, double& rz)
+{
+    fx = 0, fz = 1, rx = 1, rz = 0;
+    double cx, cy, cz;
+    if (!CameraPosition(cx, cy, cz)) return;
+    float best = 1e9f, sx, sy;
+    for (int i = 0; i < 180; ++i) {
+        double a = i * 6.283185307179586 / 180, x = std::cos(a), z = std::sin(a);
+        if (CameraProject(cx + x * 30, cy - 8, cz + z * 30, 1000, 1000, sx, sy) && std::fabs(sx - 500) < best)
+            best = std::fabs(sx - 500), fx = x, fz = z;
+    }
+    rx = -fz, rz = fx;
+    if (CameraProject(cx + (fx + rx * 0.3) * 30, cy - 8, cz + (fz + rz * 0.3) * 30, 1000, 1000, sx, sy) && sx < 500)
+        rx = -rx, rz = -rz;
+}
+void Fly(void* state, void* w, long long idx)
+{
+    ULONGLONG now = GetTickCount64();
+    if (!g_flying) { g_fx = g_x, g_fy = g_y + 1.0, g_fz = g_z, g_fly_ms = now, g_flying = true; }
+    double dt = std::min((now - g_fly_ms) / 1000.0, 0.1);
+    g_fly_ms = now;
+    if (GameFocused()) {
+        double fx, fz, rx, rz;
+        FlyAxes(fx, fz, rx, rz);
+        double step = (KeyDown(VK_SHIFT) ? 35.0 : 9.0) * dt;
+        double f = (double)KeyDown('W') - KeyDown('S'), r = (double)KeyDown('D') - KeyDown('A');
+        g_fx += (fx * f + rx * r) * step;
+        g_fz += (fz * f + rz * r) * step;
+        g_fy += ((double)KeyDown(VK_SPACE) - KeyDown(VK_CONTROL)) * step;
+    }
+    g_fx = std::clamp(g_fx, (double)g_bounds[0], (double)g_bounds[2] - 0.5);
+    g_fz = std::clamp(g_fz, (double)g_bounds[1], (double)g_bounds[3] - 0.5);
+    double ground = G.ground_height(state, (float)g_fx, (float)g_fz);
+    g_fy = std::clamp(g_fy, ground, ground + 200);
+    alignas(32) double target[4] = { g_fx, g_fy, g_fz, g_fz };
+    G.place_walker(w, At(state, G.physics), target, *(float*)((uint8_t*)w + G.height));
+    G.bump(state, idx);
+}
+
 } // namespace
 
 bool TeleportInit()
@@ -485,6 +540,14 @@ void TeleportOnTick(void* state)
     UpdateYou(state, w);
     MinimapTick(state, G.ground_height, g_bounds);
 
+    if (g_fly && g_on_foot) {
+        if (g_pending) { g_flying = false; }   // a teleport moves the flight with it
+        else { Fly(state, w, idx); if (!g_pending_machine) return; g_flying = false; }
+    } else if (g_flying) {
+        g_flying = false;
+        if (g_on_foot) Place(state, w, idx, g_x, g_z, "");   // land safely
+    }
+
     if (!g_pending && !g_pending_machine) return;
     bool to_machine = g_pending_machine;
     g_pending = g_pending_machine = false;
@@ -525,6 +588,12 @@ TeleportStatus TeleportGetStatus()
     st.heading = g_heading;
     st.heading_valid = g_heading_valid;
     return st;
+}
+
+void FlyControl(bool on)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_fly = on;
 }
 
 GroundHeightFn TeleportGroundHeight() { return g_found ? G.ground_height : nullptr; }

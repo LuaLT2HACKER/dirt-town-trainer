@@ -5,6 +5,7 @@
 struct Cmd {
     double speed = 1;
     float walk = 1;
+    bool fly = false;
     bool charges = false, noDelay = false, noSafety = false, fullPack = false;
     float drill = 1, blast = 1;
     bool holdWeather = false, holdHour = false;
@@ -20,7 +21,7 @@ struct Machine { unsigned long long id; char name[48]; };
 // Written by the game DLL.
 struct Status {
     unsigned long long beat;
-    bool money, walk, teleport, weather, blast, truck, roller;
+    bool flyCam, money, walk, teleport, weather, blast, truck, roller;
     bool inSite, onFoot;
     double balance, x, z;
     int machineCount; Machine machines[48];

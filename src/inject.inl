@@ -25,6 +25,49 @@ static bool loaded(DWORD pid, const wchar_t* prefix) {
     CloseHandle(s);
     return found;
 }
+// The game's version: Steam's build number, else the exe's date and size.
+static std::string gameVersion(DWORD pid) {
+    HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!p) return "";
+    wchar_t exe[MAX_PATH]; DWORD n = MAX_PATH;
+    bool ok = QueryFullProcessImageNameW(p, 0, exe, &n);
+    CloseHandle(p);
+    if (!ok) return "";
+    std::wstring dir = exe;
+    size_t at = dir.rfind(L"\\common\\");
+    if (at != std::wstring::npos) {
+        FILE* f = _wfopen((dir.substr(0, at) + L"\\appmanifest_5275590.acf").c_str(), L"rb");
+        if (f) {
+            std::string text(16384, 0); text.resize(fread(&text[0], 1, text.size(), f)); fclose(f);
+            size_t k = text.find("\"buildid\"");
+            if (k != std::string::npos) {
+                size_t a = text.find_first_of("0123456789", k + 9);
+                if (a != std::string::npos) return "Steam " + text.substr(a, text.find('"', a) - a);
+            }
+        }
+    }
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExW(exe, GetFileExInfoStandard, &d)) return "";
+    return "file " + std::to_string(d.ftLastWriteTime.dwHighDateTime) + "-" +
+           std::to_string(d.ftLastWriteTime.dwLowDateTime) + "-" + std::to_string(d.nFileSizeLow);
+}
+// Each trainer release remembers the first game version it saw. A different one later means
+// Dirt Town updated, so this release stays off.
+static bool gameChanged(const std::string& now) {
+    wchar_t base[MAX_PATH] = L"."; GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+    std::wstring dir = std::wstring(base) + L"\\DirtTownTrainer"; CreateDirectoryW(dir.c_str(), 0);
+    std::wstring path = dir + L"\\gameversion.txt";
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (f) {
+        int build = -1; char ver[128] = {};
+        int got = fscanf(f, "%d\n%127[^\n]", &build, ver);
+        fclose(f);
+        if (got == 2 && build == BUILD) return now != ver;
+    }
+    std::string rec = std::to_string(BUILD) + "\n" + now;
+    writeFile(path, rec.data(), (DWORD)rec.size());
+    return false;
+}
 static std::wstring extractDll() {
     wchar_t base[MAX_PATH];
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return L"";

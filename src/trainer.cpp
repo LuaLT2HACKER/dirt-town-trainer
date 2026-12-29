@@ -17,6 +17,9 @@
 static Cmd cmd;
 static bool relaunched = false;
 static Status st{};
+static std::string gameVer = "not running";
+static int menuKey = VK_INSERT;
+static bool picking = false;
 static float spots[3][2]; static bool spotSet[3];
 #define C(r,g,b) IM_COL32(r,g,b,255)
 static const ImU32 YELLOW = C(255,190,32), INK = C(22,19,17), PANEL = C(36,31,27), LINE = C(68,58,48),
@@ -29,7 +32,12 @@ static void tick() {
     shm->beat = GetTickCount64();
     DWORD pid = findGame();
     attached = false;
-    if (!pid) { injected = 0; status = "Waiting for Dirt Town"; return; }
+    if (!pid) { if (!IsWindowVisible(win)) ShowWindow(win, SW_SHOW); injected = 0; status = "Waiting for Dirt Town"; return; }
+    std::string v = gameVersion(pid);
+    if (!v.empty()) {
+        gameVer = v;
+        if (gameChanged(v)) { status = "Off: Dirt Town updated, waiting for a new release"; return; }
+    }
     if (pid != injected) {
         if (loaded(pid, L"dtspeed")) { status = "Restart Dirt Town to load the new version"; return; }
         if (loaded(pid, L"dtcore") || inject(pid)) injected = pid;
@@ -45,14 +53,14 @@ static void savePos(int i) {
 static void goPos(int i) { if (spotSet[i]) { cmd.tpX = spots[i][0]; cmd.tpZ = spots[i][1]; cmd.tpSeq++; } }
 static void money(double v) { cmd.moneyAdd = v; cmd.moneySeq++; }
 
-struct Saved { int magic; Cmd cmd; float spots[3][2]; bool set[3]; };
+struct Saved { int magic; Cmd cmd; float spots[3][2]; bool set[3]; int menuKey; };
 static std::wstring savePath() {
     wchar_t b[MAX_PATH] = L"."; GetEnvironmentVariableW(L"LOCALAPPDATA", b, MAX_PATH);
     std::wstring d = std::wstring(b) + L"\\DirtTownTrainer"; CreateDirectoryW(d.c_str(), 0);
     return d + L"\\settings.bin";
 }
 static void save(bool keepToggles) {
-    Saved s{(int)sizeof(Saved), keepToggles ? cmd : Cmd(), {}, {}};
+    Saved s{(int)sizeof(Saved), keepToggles ? cmd : Cmd(), {}, {}, menuKey};
     memcpy(s.spots, spots, sizeof spots); memcpy(s.set, spotSet, sizeof spotSet);
     writeFile(savePath(), &s, sizeof s);
 }
@@ -61,6 +69,7 @@ static void load(bool keepToggles) {
     Saved s{};
     if (fread(&s, sizeof s, 1, f) == 1 && s.magic == (int)sizeof(Saved)) {
         if (keepToggles) cmd = s.cmd;   // only after a self-update
+        menuKey = s.menuKey;
         memcpy(spots, s.spots, sizeof spots); memcpy(spotSet, s.set, sizeof spotSet);
     }
     fclose(f);
@@ -170,6 +179,11 @@ static void pageMoney() {
     ImGui::EndDisabled();
 }
 static void pageTravel() {
+    head("FLY (F5, on foot)");
+    need(st.teleport);
+    toggle("Fly", "WASD move, Space up, Ctrl down, Shift fast", &cmd.fly);
+    if (cmd.fly && !st.flyCam) ImGui::TextDisabled("Camera not found: WASD follows the map, not your view.");
+    ImGui::EndDisabled();
     head("SAVED SPOTS");
     need(st.teleport);
     for (int i = 0; i < 3; i++) {
@@ -182,7 +196,7 @@ static void pageTravel() {
         ImGui::PopID();
     }
     head("JUMP TO A MACHINE (be on foot)");
-    ImGui::BeginChild("m", ImVec2(0, 190 * S));
+    ImGui::BeginChild("m", ImVec2(0, 110 * S));
     for (int i = 0; i < st.machineCount; i++) {
         char l[80]; snprintf(l, sizeof l, "%.47s##%d", st.machines[i].name, i);
         if (chip(l, false, 400)) {
@@ -244,8 +258,30 @@ static void party(float dt) {
     }
     if (disco) { sun = fmodf(sun + dt * 4, 23.9f); cmd.holdHour = true; cmd.hour = sun; }
 }
-static void pageParty() {
-    head("PARTY (your own lobby, friends who are in on it)");
+static void switchOff() {
+    cmd.speed = 1; cmd.walk = 1; storm = disco = false;
+    cmd.fly = cmd.charges = cmd.noDelay = cmd.noSafety = cmd.fullPack = cmd.holdWeather = cmd.holdHour = false;
+    cmd.drill = cmd.blast = 1;
+}
+static std::string keyName(int vk) {
+    switch (vk) {
+    case VK_INSERT: return "Insert"; case VK_RSHIFT: return "Right Shift";
+    case VK_RCONTROL: return "Right Ctrl"; case VK_RMENU: return "Right Alt";
+    }
+    UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+    char n[32] = {};
+    if (GetKeyNameTextA(sc << 16, n, sizeof n)) return n;
+    return "Key " + std::to_string(vk);
+}
+static void pageGame() {
+    head("VERSIONS");
+    ImGui::Text("Trainer build %d     Game: %s", BUILD, gameVer.c_str());
+    if (chip("Switch everything off", false, 220)) switchOff();
+    head("MENU KEY");
+    std::string l = picking ? "Press a key...##k" : keyName(menuKey) + "##k";
+    if (chip(l.c_str(), picking, 160)) picking = true;
+    ImGui::SameLine(); ImGui::TextDisabled("Insert always works too");
+    head("PARTY");
     need(st.weather);
     if (toggle("Wild weather", "New weather every 8 seconds", &storm) && !storm) cmd.holdWeather = false;
     if (toggle("Time-lapse sun", "A whole day every 6 seconds", &disco) && !disco) cmd.holdHour = false;
@@ -256,10 +292,6 @@ static void pageParty() {
         cmd.charges = cmd.noDelay = mega; cmd.blast = mega ? 5.f : 1.f;
     }
     ImGui::EndDisabled();
-    ImGui::Dummy(ImVec2(0, 10 * S));
-    if (chip("Reset everything", false, 200)) { cmd.speed = 1; cmd.walk = 1; storm = disco = false;
-        cmd.charges = cmd.noDelay = cmd.noSafety = cmd.fullPack = cmd.holdWeather = cmd.holdHour = false;
-        cmd.drill = cmd.blast = 1; }
 }
 
 static int page = 0;
@@ -283,7 +315,7 @@ static void frame() {
     d->AddText(ImVec2(W - ts.x - 18 * S, 30 * S), TEXT, status.c_str());
     d->AddCircleFilled(ImVec2(W - ts.x - 32 * S, 30 * S + ts.y / 2), 5 * S, attached ? GREEN : mix(PANEL, YELLOW, pulse));
 
-    const char* tabs[] = {"Drive", "Money", "Travel", "World", "Work", "Party"};
+    const char* tabs[] = {"Drive", "Money", "Travel", "World", "Work", "Game"};
     float ty = 96 * S;
     float sel = anim(ImGui::GetID("tab"), (float)page);
     d->AddRectFilled(ImVec2(12 * S, ty + sel * 46 * S), ImVec2(112 * S, ty + sel * 46 * S + 40 * S), YELLOW, 9 * S);
@@ -305,9 +337,9 @@ static void frame() {
         "Moves only you. Saved spots are kept on your PC.",
         "World effect: host so friends can see it (untested).",
         "World effect: host so friends can see it (untested).",
-        "World effect: host so friends can see it (untested)."};
+        "Made for single player."};
     ImGui::PushStyleColor(ImGuiCol_Text, MUTED); ImGui::TextWrapped("%s", who[page]); ImGui::PopStyleColor();
-    (page == 0 ? pageDrive : page == 1 ? pageMoney : page == 2 ? pageTravel : page == 3 ? pageWorld : page == 4 ? pageWork : pageParty)();
+    (page == 0 ? pageDrive : page == 1 ? pageMoney : page == 2 ? pageTravel : page == 3 ? pageWorld : page == 4 ? pageWork : pageGame)();
     ImGui::EndChild();
     ImGui::PopStyleVar();
     char foot[200];
@@ -341,6 +373,39 @@ static DWORD WINAPI checkUpdate(void*) {
 static void startCheck() {
     if (!InterlockedExchange(&updating, 1)) CloseHandle(CreateThread(0, 0, checkUpdate, 0, 0, 0));
 }
+// Shows or hides the window. Only reacts while the game or the trainer is in front.
+static void pollMenuKey() {
+    static bool was = true;
+    HWND front = GetForegroundWindow(); DWORD pid = 0; GetWindowThreadProcessId(front, &pid);
+    if (picking) {
+        if (front != win) return;
+        for (int vk = 8; vk < 255; vk++) {
+            if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) continue;   // use left/right codes
+            if (GetAsyncKeyState(vk) & 0x8000) {
+                if (vk != VK_ESCAPE) menuKey = vk;
+                picking = false; was = true; return;
+            }
+        }
+        return;
+    }
+    bool down = (GetAsyncKeyState(VK_INSERT) & 0x8000) || (GetAsyncKeyState(menuKey) & 0x8000);
+    if (down && !was && (front == win || (injected && pid == injected))) {
+        if (IsWindowVisible(win) && !IsIconic(win) && front == win) {
+            if (!injected) return;   // nothing to bring it back from without the game
+            ShowWindow(win, SW_HIDE);
+            HWND game = 0;
+            while ((game = FindWindowExW(0, game, 0, 0))) {
+                DWORD p = 0; GetWindowThreadProcessId(game, &p);
+                if (p == injected && IsWindowVisible(game)) { SetForegroundWindow(game); break; }
+            }
+        } else {
+            ShowWindow(win, SW_RESTORE);
+            SetWindowPos(win, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+            SetForegroundWindow(win);
+        }
+    }
+    was = down;
+}
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (ImGui::GetCurrentContext() && ImGui_ImplWin32_WndProcHandler(h, m, w, l)) return 1;
@@ -351,6 +416,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (w == 3) cmd.speed = std::min(5.0, cmd.speed + 0.25);
         if (w == 4) savePos(0);
         if (w == 5) goPos(0);
+        if (w == 6) cmd.fly = !cmd.fly;
         return 0;
     case WM_TIMER: if (w == 1) tick(); else startCheck(); return 0;
     case WM_SIZE:
@@ -367,7 +433,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (path.size() > 4 && path.substr(path.size() - 4) == L".old") path.resize(path.size() - 4);
         std::wstring line = L"\"" + path + L"\" updated";
         STARTUPINFOW si{sizeof(si)}; PROCESS_INFORMATION pi{};
-        for (int i = 1; i <= 5; i++) UnregisterHotKey(h, i);
+        for (int i = 1; i <= 6; i++) UnregisterHotKey(h, i);
         if (CreateProcessW(path.c_str(), &line[0], 0, 0, FALSE, 0, 0, 0, &si, &pi)) { relaunched = true; DestroyWindow(h); }
         return 0;
     }
@@ -411,8 +477,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
     col(ImGuiCol_FrameBgHovered, LINE); col(ImGuiCol_FrameBgActive, LINE);
     col(ImGuiCol_SliderGrab, YELLOW); col(ImGuiCol_SliderGrabActive, TEXT);
     ImGui_ImplWin32_Init(win); ImGui_ImplDX11_Init(dev, ctx);
-    const int keys[] = {VK_F6, VK_F7, VK_F8, VK_F9, VK_F10};
-    for (int i = 0; i < 5; i++) RegisterHotKey(win, i + 1, 0, keys[i]);
+    const int keys[] = {VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_F5};
+    for (int i = 0; i < 6; i++) RegisterHotKey(win, i + 1, 0, keys[i]);
     ShowWindow(win, SW_SHOW);
     SetTimer(win, 1, 500, 0);
     SetTimer(win, 2, 15 * 60 * 1000, 0);
@@ -425,12 +491,13 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR args, int) {
             TranslateMessage(&msg); DispatchMessageW(&msg);
         }
         if (!run) break;
+        pollMenuKey();
         party(ImGui::GetIO().DeltaTime);
         memcpy(&shm->cmd, &cmd, sizeof cmd);
         shm->beat = GetTickCount64();
         if (attached) st = shm->st; else st = Status{};
         if (st.beat && GetTickCount64() - st.beat > 2000) st = Status{};
-        if (IsIconic(win)) { Sleep(100); continue; }
+        if (IsIconic(win) || !IsWindowVisible(win)) { Sleep(100); continue; }
         ImGui_ImplDX11_NewFrame(); ImGui_ImplWin32_NewFrame(); ImGui::NewFrame();
         frame();
         ImGui::Render();

@@ -7,3 +7,4 @@ void BlastControl(bool charges, bool noDelay, bool noSafety, float drill, float 
 void TruckFill(const char* material, float m3);
 std::string TruckStatus();
 void CompactControl(bool on);
+void FlyControl(bool on);

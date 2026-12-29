@@ -12,6 +12,7 @@
 #include "game/compact.h"
 #include "game/control.h"
 #include "game/log.h"
+#include "game/camera.h"
 
 static Shared* shm;
 static BOOL (WINAPI *realQpc)(LARGE_INTEGER*);
@@ -55,6 +56,7 @@ static void pump(const Status& have, Cmd& seen) {
     SpeedSetMultiplier(c.walk >= 0.25f && c.walk <= 10 ? c.walk : 1);
     BlastControl(c.charges, c.noDelay, c.noSafety, c.drill, c.blast);
     CompactControl(c.fullPack);
+    FlyControl(c.fly);
     WeatherControl(c.holdWeather, c.temp, c.rain, c.snow, c.holdHour, c.hour);
     TeleportStatus t = TeleportGetStatus();
     GameStatus g = GameGetStatus();
@@ -74,6 +76,7 @@ static void pump(const Status& have, Cmd& seen) {
     st.inSite = g.in_site || t.in_site; st.onFoot = t.on_foot;
     st.balance = g.balance; st.x = t.x; st.z = t.z;
     st.teleport = t.available; st.walk = SpeedGetStatus().available; st.money = g.hooked;
+    st.flyCam = CameraReady();
     st.machineCount = 0;
     for (auto& m : t.machines) {
         if (st.machineCount == 48) break;
@@ -106,6 +109,7 @@ static DWORD WINAPI init(void*) {
     have.blast = BlastInit();
     have.truck = TruckLoadInit();
     have.roller = CompactInit();
+    CameraInit();
     for (;;) { pump(have, seen); Sleep(100); }
 }
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, void*) {
