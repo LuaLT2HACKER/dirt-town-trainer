@@ -73,7 +73,7 @@ static std::wstring extractDll() {
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return L"";
     std::wstring dir = std::wstring(base) + L"\\DirtTownTrainer";
     CreateDirectoryW(dir.c_str(), 0);
-    std::wstring path = dir + L"\\dtcore" + std::to_wstring(BUILD) + L".dll";
+    std::wstring path = dir + L"\\dt3core" + std::to_wstring(BUILD) + L".dll";
     HRSRC r = FindResourceW(0, MAKEINTRESOURCEW(1), (LPCWSTR)RT_RCDATA);
     if (!r) return L"";
     writeFile(path, LockResource(LoadResource(0, r)), SizeofResource(0, r));

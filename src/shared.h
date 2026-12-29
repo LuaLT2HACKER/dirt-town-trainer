@@ -1,5 +1,5 @@
 #pragma once
-#define SHM_NAME L"Local\\DirtTownTrainer2"
+#define SHM_NAME L"Local\\DirtTownTrainer3"
 
 // Written by the window, read by the game DLL.
 struct Cmd {
@@ -20,11 +20,15 @@ struct Cmd {
 struct Machine { unsigned long long id; char name[48]; };
 // Written by the game DLL.
 struct Status {
-    unsigned long long beat;
+    unsigned long long beat, overlayBeat;
     bool flyCam, money, walk, teleport, weather, blast, truck, roller;
     bool inSite, onFoot;
     double balance, x, z;
     int machineCount; Machine machines[48];
     char message[160];
 };
-struct Shared { volatile unsigned long long beat; Cmd cmd; Status st; };
+struct Shared {
+    volatile unsigned long long beat;   // the trainer program is alive
+    Cmd cmd; Status st;
+    int build; char gameVer[64]; wchar_t exePath[520];   // filled in by the trainer program
+};

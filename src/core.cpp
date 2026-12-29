@@ -12,6 +12,7 @@
 #include "game/compact.h"
 #include "game/control.h"
 #include "game/log.h"
+#include "game/overlay.h"
 #include "game/camera.h"
 
 static Shared* shm;
@@ -46,6 +47,8 @@ static BOOL WINAPI hQpc(LARGE_INTEGER* p) {
 static ULONGLONG WINAPI hTick64() { return scale(cTick64, realTick64()); }
 static DWORD WINAPI hTick() { return (DWORD)hTick64(); }
 static DWORD WINAPI hTime() { return (DWORD)scale(cTime, realTime()); }
+
+unsigned long long RealMs() { return realTick64(); }
 
 static void copy(char* out, size_t n, const std::string& s) { snprintf(out, n, "%s", s.c_str()); }
 
@@ -85,6 +88,7 @@ static void pump(const Status& have, Cmd& seen) {
     }
     std::string fill = TruckStatus();
     copy(st.message, sizeof st.message, fill.empty() ? t.last : fill);
+    st.overlayBeat = shm->st.overlayBeat;
     shm->st = st;
 }
 
@@ -110,6 +114,7 @@ static DWORD WINAPI init(void*) {
     have.truck = TruckLoadInit();
     have.roller = CompactInit();
     CameraInit();
+    OverlayInit(shm);
     for (;;) { pump(have, seen); Sleep(100); }
 }
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, void*) {

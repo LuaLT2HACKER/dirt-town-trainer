@@ -2,7 +2,8 @@
 
 Unofficial speed hack for Dirt Town (Windows). Not made or endorsed by Skyturns.
 
-- Tabs: Drive, Money, Travel, World, Work, Game. Insert opens or closes the menu. F5 fly (WASD, Space, Ctrl, Shift). F6/F7/F8 game speed, F9 save spot, F10 teleport.
+- Tabs: Speed, Travel, Money, Work, Sky, System. The menu draws inside the game (Insert); a window shows the same menu if that fails.
+- Start with Steam: set Launch options to `"C:\path\DirtTownTrainer.exe" %command%` (System tab copies the line).
 - Made for single player. If Dirt Town updates, the trainer stays off until a new release.
 - Co-op syncing is untested. Host your own lobby.
 - Game features adapted from [Dirt-Town-Mod-Menu](https://github.com/JEwaldt27/Dirt-Town-Mod-Menu) by JEwaldt27 (MIT, see src/game/LICENSE). UI: Dear ImGui (MIT).
