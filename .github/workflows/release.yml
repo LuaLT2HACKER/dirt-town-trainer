@@ -1,0 +1,20 @@
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64
+      - run: sh build.sh "${{ github.run_number }}" "${{ github.repository }}"
+      - run: >
+          gh release create "v${{ github.run_number }}" --latest --title "Build ${{ github.run_number }}" --notes "${{ github.sha }}"
+          out/DirtTownTrainer.exe out/DirtTownTrainer.exe.sha256 out/version.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
