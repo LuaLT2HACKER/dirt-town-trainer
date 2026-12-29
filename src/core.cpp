@@ -9,6 +9,7 @@
 #include "game/weather.h"
 #include "game/blast.h"
 #include "game/truckload.h"
+#include "game/tweaks.h"
 #include "game/compact.h"
 #include "game/control.h"
 #include "game/log.h"
@@ -60,6 +61,7 @@ static void pump(const Status& have, Cmd& seen) {
     BlastControl(c.charges, c.noDelay, c.noSafety, c.drill, c.blast);
     CompactControl(c.fullPack);
     FlyControl(c.fly);
+    TweaksControl(c.noSnap, c.camDist);
     WeatherControl(c.holdWeather, c.temp, c.rain, c.snow, c.holdHour, c.hour);
     TeleportStatus t = TeleportGetStatus();
     GameStatus g = GameGetStatus();
@@ -113,6 +115,9 @@ static DWORD WINAPI init(void*) {
     have.blast = BlastInit();
     have.truck = TruckLoadInit();
     have.roller = CompactInit();
+    TweaksInit();
+    have.chain = TweaksChain();
+    have.camera = TweaksCamera();
     CameraInit();
     OverlayInit(shm);
     for (;;) { pump(have, seen); Sleep(100); }

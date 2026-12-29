@@ -22,6 +22,7 @@
 #include "compact.h"
 #include "weather.h"
 #include "blast.h"
+#include "tweaks.h"
 #include <windows.h>
 #include <MinHook.h>
 #include <atomic>
@@ -47,7 +48,7 @@ const char* kTickCountSig = "83 83 ?? ?? ?? ?? 01";
 
 // The sale: vaddsd xmm0,xmm0,[rbx+BAL] ; vmovsd [rbx+BAL],xmm0 ; vmovsd xmm0,[rbx+EARNED]
 const char* kSaleSig =
-    "C5 FB 58 83 ?? ?? ?? ?? C5 FB 11 83 ?? ?? ?? ?? C5 FB 10 83 ?? ?? ?? ??";
+    "C5 FB 58 ?? ?? ?? ?? ?? C5 FB 11 ?? ?? ?? ?? ?? C5 FB 10 ?? ?? ?? ?? ??";
 
 // ---- state shared between the tick thread and the menu ---------------------------
 
@@ -111,6 +112,7 @@ void HookedTick(void* state, void* a2, void* a3, void* a4)
         BlastOnTick(state);
         TruckLoadOnTick(state);
         CompactOnTick(state);
+        TweaksOnTick(state);
     }
     g_orig_tick(state, a2, a3, a4);
 }
@@ -123,7 +125,8 @@ bool GameInit()
     // The vaddsd and vmovsd must name the same offset.
     uint8_t* sale_hit = nullptr;
     for (auto* p : sale)
-        if (memcmp(p + 4, p + 12, 4) == 0) { if (sale_hit) { sale_hit = nullptr; break; } sale_hit = p; }
+        // All three must use the same base register (plain register + 32-bit offset).
+        if ((p[3] & 0xF8) == 0x80 && (p[3] & 7) != 4 && p[11] == p[3] && p[19] == p[3] && memcmp(p + 4, p + 12, 4) == 0) { if (sale_hit) { sale_hit = nullptr; break; } sale_hit = p; }
     if (sale_hit) {
         g_balance_off = SigU32(sale_hit + 4);
         g_earned_off = SigU32(sale_hit + 20);

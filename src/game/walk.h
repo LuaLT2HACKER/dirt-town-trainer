@@ -6,6 +6,8 @@
 // and sprinting alike.
 
 bool SpeedInit();
+// Where avatar.toml's values start inside the game state (0 if unknown).
+unsigned SpeedAvatarOffset();
 void SpeedSetHooked();
 void SpeedOnTick(void* state);
 

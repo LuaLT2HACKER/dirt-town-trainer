@@ -1,12 +1,13 @@
 #pragma once
-#define SHM_NAME L"Local\\DirtTownTrainer3"
+#define SHM_NAME L"Local\\DirtTownTrainer4"
 
 // Written by the window, read by the game DLL.
 struct Cmd {
     double speed = 1;
     float walk = 1;
     bool fly = false;
-    bool charges = false, noDelay = false, noSafety = false, fullPack = false;
+    bool charges = false, noDelay = false, noSafety = false, fullPack = false, noSnap = false;
+    float camDist = 1;
     float drill = 1, blast = 1;
     bool holdWeather = false, holdHour = false;
     float temp = 20, rain = 0, snow = 0, hour = 12;
@@ -21,7 +22,7 @@ struct Machine { unsigned long long id; char name[48]; };
 // Written by the game DLL.
 struct Status {
     unsigned long long beat, overlayBeat;
-    bool flyCam, money, walk, teleport, weather, blast, truck, roller;
+    bool flyCam, money, walk, teleport, weather, blast, truck, roller, chain, camera;
     bool inSite, onFoot;
     double balance, x, z;
     int machineCount; Machine machines[48];

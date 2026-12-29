@@ -48,8 +48,8 @@ static void tick() {
         if (gameChanged(v)) { status = "Off: Dirt Town updated, waiting for a new release"; return; }
     }
     if (pid != injected) {
-        if (loaded(pid, L"dtspeed") || loaded(pid, L"dtcore")) { status = "Restart Dirt Town to load the new version"; return; }
-        bool already = loaded(pid, L"dt3core");
+        if (loaded(pid, L"dtspeed") || loaded(pid, L"dtcore") || loaded(pid, L"dt3core")) { status = "Restart Dirt Town to load the new version"; return; }
+        bool already = loaded(pid, L"dt4core");
         if (!already && !gameSettled(pid)) { status = "Dirt Town found, loading the menu in a few seconds"; return; }
         if (already || inject(pid)) { injected = pid; attachedAt = GetTickCount64(); }
         else { status = "Couldn't attach. Try Run as administrator"; return; }
@@ -174,14 +174,14 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
     RegisterClassW(&wc);
     DWORD style = WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX;   // no system title bar
     RECT rc{0, 0, (LONG)(UiWidth() * scale), (LONG)(UiHeight() * scale)};
-    win = CreateWindowW(L"DTTrainer", L"Dirt Town Trainer", style, (GetSystemMetrics(SM_CXSCREEN) - rc.right) / 2, (GetSystemMetrics(SM_CYSCREEN) - rc.bottom) / 2,
+    win = CreateWindowW(L"DTTrainer", L"E161s Mayhem", style, (GetSystemMetrics(SM_CXSCREEN) - rc.right) / 2, (GetSystemMetrics(SM_CYSCREEN) - rc.bottom) / 2,
                         rc.right - rc.left, rc.bottom - rc.top, 0, 0, hi, 0);
     // Smooth rounded corners from Windows 11 (does nothing on older Windows).
     if (HMODULE dwm = LoadLibraryW(L"dwmapi.dll")) {
         auto set = (HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD))(void*)GetProcAddress(dwm, "DwmSetWindowAttribute");
         int round = 2; if (set) set(win, 33, &round, sizeof round);
     }
-    if (!initD3D()) { MessageBoxW(0, L"Could not start graphics (Direct3D 11).", L"Dirt Town Trainer", 0); return 1; }
+    if (!initD3D()) { MessageBoxW(0, L"Could not start graphics (Direct3D 11).", L"E161s Mayhem", 0); return 1; }
     ImGui::CreateContext();
     UiSetup(scale);
     ImGui_ImplWin32_Init(win); ImGui_ImplDX11_Init(dev, ctx);
@@ -218,10 +218,10 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
             ImGui::GetBackgroundDrawList()->AddText(ImVec2(24, 80), IM_COL32(237,241,252,255),
                 "The menu is inside the game. Press Insert there.\n\nLeave this window open (minimised) while you play.");
         } else if (fallback) UiFrame(shm, false, 0);
-        else if (status == "Waiting for Dirt Town") UiLauncher("Dirt Town mod menu ready", "Open the game..", BUILD);
+        else if (status == "Waiting for Dirt Town") UiLauncher("E161s Mayhem ready", "Open the game..", BUILD);
         else UiLauncher(attached ? "Menu loaded" : "Please wait", status.c_str(), BUILD);
         ImGui::Render();
-        const float bg[4] = {0.035f, 0.043f, 0.086f, 1};
+        const float bg[4] = {0.035f, 0.040f, 0.055f, 1};
         ctx->OMSetRenderTargets(1, &rtv, 0); ctx->ClearRenderTargetView(rtv, bg);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
         swap_->Present(1, 0);

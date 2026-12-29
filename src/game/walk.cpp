@@ -8,6 +8,7 @@
 #include "sig.h"
 #include <windows.h>
 #include <cmath>
+#include <cstring>
 #include <mutex>
 #include <vector>
 
@@ -72,8 +73,21 @@ bool SpeedInit()
         Log("speed: signatures matched %zu/%zu/%zu times, need 1 each", rs.size(), sa.size(), sp.size());
     }
     if (!use) {
-        Log("speed: disabled");
-        return false;
+        // 2026-12-29 build: find where avatar.toml is read to instead:
+        //   lea rax,[r14+BASE]; mov rdx,rbx; mov rcx,rax; mov [rsp+..],rax
+        auto av = SigFindAll("49 8D 86 ?? ?? ?? ?? 48 89 DA 48 89 C1 48 89 84 24");
+        uint32_t base = av.size() == 1 ? SigU32(av[0] + 3) : 0;
+        // Only trust it if the reader still puts walk.speed at +0x0C (lea r8,[rbx+0x0C]).
+        bool fields = false;
+        for (auto* h : SigFindAll("4C 8D 43 0C 48 8D 15")) {
+            const char* n = (const char*)SigRel32(h + 7);
+            if (!IsBadReadPtr(n, 11) && !strcmp(n, "walk.speed")) fields = true;
+        }
+        if (base < 0x1000 || base > 0x40000 || !fields) { Log("speed: disabled"); return false; }
+        g_speed_off = base + 0x0C; g_accel_off = base + 0x10; g_run_off = base + 0x14; g_sprint_off = base + 0x18;
+        Log("speed: walk.speed at state+0x%X (from the avatar.toml reader)", g_speed_off);
+        g_found = true;
+        return true;
     }
     g_run_off = SigU32(rs[0] + use->run_at);
     g_speed_off = SigU32(sa[0] + use->speed_at);
@@ -90,6 +104,8 @@ bool SpeedInit()
     g_found = true;
     return true;
 }
+
+unsigned SpeedAvatarOffset() { return g_found && g_speed_off > 0x0C ? g_speed_off - 0x0C : 0; }
 
 void SpeedSetHooked() { g_hooked = g_found; }
 

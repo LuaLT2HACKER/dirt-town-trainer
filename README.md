@@ -1,4 +1,4 @@
-# Dirt Town Trainer
+# E161s Mayhem (Dirt Town trainer)
 
 ## [Download DirtTownTrainer.exe](https://github.com/LuaLT2HACKER/dirt-town-trainer/releases/latest/download/DirtTownTrainer.exe)
 
@@ -8,7 +8,7 @@ Windows may warn about an unknown publisher because the file is not code-signed.
 
 Unofficial speed hack for Dirt Town (Windows). Not made or endorsed by Skyturns.
 
-- Tabs: Speed, Travel, Money, Work, Sky, System. The menu draws inside the game (Insert); a window shows the same menu if that fails.
+- Tabs: Cheats, Vehicle, World, Travel, Money, Binds, System. The menu draws inside the game (Insert); a window shows the same menu if that fails.
 - Start with Steam: set Launch options to `"C:\path\DirtTownTrainer.exe" %command%` (System tab copies the line).
 - Made for single player. If Dirt Town updates, the trainer stays off until a new release.
 - Co-op syncing is untested. Host your own lobby.

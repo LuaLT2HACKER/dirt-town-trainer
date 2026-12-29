@@ -46,6 +46,7 @@ FieldInfo g_f[F_COUNT] = {
 // The reader's call, with the site in r14 or (2026-12-13 build) in r12; where BLAST, BELT and the call's rel32 are.
 struct ReaderCall { const char* sig; int blast_at, belt_at, call_at; };
 const ReaderCall kReaderCalls[] = {
+    { "49 8D 96 ?? ?? ?? ?? 4D 8D 8E ?? ?? ?? ?? 48 89 F9 4D 8D 86 ?? ?? ?? ?? E8", 3, 10, 25 },   // 2026-12-29 build
     { "49 8D 96 ?? ?? ?? ?? 4D 8D 8E ?? ?? ?? ?? 48 89 F1 4D 8D 86 ?? ?? ?? ?? E8", 3, 10, 25 },
     { "49 8D 94 24 ?? ?? ?? ?? 4D 8D 8C 24 ?? ?? ?? ?? 48 89 F1 4D 8D 84 24 ?? ?? ?? ?? E8", 4, 12, 28 },
 };
@@ -210,7 +211,7 @@ void BlastOnTick(void* state)
 void BlastControl(bool charges, bool noDelay, bool noSafety, float drill, float size)
 {
     std::lock_guard<std::mutex> lock(g_mx);
-    g_on_charges = charges; g_charges = 50;
+    g_on_charges = charges; g_charges = 200;
     g_on_fire = noDelay; g_fire = 0.f;
     g_on_safe = noSafety; g_safe = 0.f;
     g_on_drill = drill > 1.01f; g_drill_mult = drill;
