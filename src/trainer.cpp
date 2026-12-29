@@ -89,6 +89,13 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (ImGui::GetCurrentContext() && ImGui_ImplWin32_WndProcHandler(h, m, w, l)) return 1;
     switch (m) {
     case WM_KEYDOWN: if (UiPickKey((int)w)) return 0; break;
+    case WM_NCHITTEST: {   // drag the window by its top strip, clear of the two buttons
+        POINT pt{(short)LOWORD(l), (short)HIWORD(l)}; ScreenToClient(h, &pt);
+        RECT c; GetClientRect(h, &c);
+        float k = c.bottom / UiHeight();
+        if (pt.y < 64 * k && pt.x < c.right - 96 * k) return HTCAPTION;
+        return HTCLIENT;
+    }
     case WM_HOTKEY: UiKey(shm, (int)w); return 0;
     case WM_TIMER: if (w == 1) tick(); else startCheck(); return 0;
     case WM_SIZE:
@@ -147,10 +154,15 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
     WNDCLASSW wc{}; wc.lpfnWndProc = proc; wc.hInstance = hi; wc.lpszClassName = L"DTTrainer";
     wc.hCursor = LoadCursorW(0, (LPCWSTR)IDC_ARROW);
     RegisterClassW(&wc);
-    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT rc{0, 0, (LONG)(UiWidth() * scale), (LONG)(UiHeight() * scale)}; AdjustWindowRect(&rc, style, FALSE);
-    win = CreateWindowW(L"DTTrainer", L"Dirt Town Trainer", style, CW_USEDEFAULT, CW_USEDEFAULT,
+    DWORD style = WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX;   // no system title bar
+    RECT rc{0, 0, (LONG)(UiWidth() * scale), (LONG)(UiHeight() * scale)};
+    win = CreateWindowW(L"DTTrainer", L"Dirt Town Trainer", style, (GetSystemMetrics(SM_CXSCREEN) - rc.right) / 2, (GetSystemMetrics(SM_CYSCREEN) - rc.bottom) / 2,
                         rc.right - rc.left, rc.bottom - rc.top, 0, 0, hi, 0);
+    // Smooth rounded corners from Windows 11 (does nothing on older Windows).
+    if (HMODULE dwm = LoadLibraryW(L"dwmapi.dll")) {
+        auto set = (HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD))(void*)GetProcAddress(dwm, "DwmSetWindowAttribute");
+        int round = 2; if (set) set(win, 33, &round, sizeof round);
+    }
     if (!initD3D()) { MessageBoxW(0, L"Could not start graphics (Direct3D 11).", L"Dirt Town Trainer", 0); return 1; }
     ImGui::CreateContext();
     UiSetup(scale);
@@ -180,7 +192,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
         if (IsIconic(win)) { Sleep(100); continue; }
         ImGui_ImplDX11_NewFrame(); ImGui_ImplWin32_NewFrame(); ImGui::NewFrame();
         if (overlayOn) {
-            ImGui::GetBackgroundDrawList()->AddText(ImVec2(24, 24), IM_COL32(232,238,255,255),
+            ImGui::GetBackgroundDrawList()->AddText(ImVec2(24, 80), IM_COL32(237,241,252,255),
                 "The menu is inside the game. Press Insert there.\n\nLeave this window open (minimised) while you play.");
         } else UiFrame(shm, false, 0);
         ImGui::Render();
