@@ -2,7 +2,9 @@
 
 Unofficial speed hack for Dirt Town (Windows). Not made or endorsed by Skyturns.
 
-- F6 slower, F7 normal, F8 faster (0.25x to 5x). Changes the speed of the whole game.
+- Tabs: Drive, Money, Travel, World, Work, Party. F6/F7/F8 game speed, F9 save spot, F10 teleport.
+- Co-op syncing is untested. Host your own lobby.
+- Game features adapted from [Dirt-Town-Mod-Menu](https://github.com/JEwaldt27/Dirt-Town-Mod-Menu) by JEwaldt27 (MIT, see src/game/LICENSE). UI: Dear ImGui (MIT).
 - Checks this repo's latest release on every start and every 15 minutes, verifies the SHA-256, and restarts itself.
 - Every push to `main` builds and publishes a new release.
 
